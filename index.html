@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VOSviewer to R Code - Magic Edition</title>
+    <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #ffb7b2;
+            --accent-color: #ffdac1;
+            --text-color: #5d5d5d;
+            --highlight-pink: #ff8b94;
+            --bg-color: #fdf6f0;
+        }
+
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background-color: var(--bg-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 40px 20px;
+            color: var(--text-color);
+        }
+
+        .card {
+            background: white;
+            padding: 40px;
+            border-radius: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+            text-align: center;
+            width: 100%;
+            max-width: 650px;
+            border: 4px solid var(--accent-color);
+            position: relative;
+        }
+
+        .card::before {
+            content: '✨';
+            position: absolute;
+            top: -20px;
+            left: 20px;
+            font-size: 30px;
+        }
+
+        h2 {
+            color: #ff9aa2;
+            margin-bottom: 8px;
+            font-size: 26px;
+        }
+
+        p {
+            font-size: 15px;
+            margin-bottom: 25px;
+            color: #999;
+        }
+
+        .upload-area {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border: 3px dashed var(--primary-color);
+            padding: 30px 20px;
+            border-radius: 20px;
+            background-color: #fffafa;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-bottom: 20px;
+            min-height: 100px;
+        }
+
+        .upload-area:hover {
+            background-color: #fff0f0;
+            border-color: #ff9aa2;
+        }
+
+        .file-label {
+            font-weight: 600;
+            color: var(--highlight-pink);
+            margin-bottom: 10px;
+            pointer-events: none;
+        }
+
+        #fileNameDisplay {
+            font-size: 13px;
+            color: #888;
+            word-break: break-all;
+            pointer-events: none;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        /* Vùng đặt tên Cluster */
+        #clusterInputsArea {
+            display: none;
+            background: #fff5f5;
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            text-align: left;
+            border: 1px solid #ffe3e3;
+        }
+
+        .cluster-input-group {
+            display: flex;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .cluster-input-group label {
+            width: 90px;
+            font-weight: 600;
+            color: var(--highlight-pink);
+            font-size: 14px;
+        }
+
+        .cluster-input-group input {
+            flex: 1;
+            padding: 8px 12px;
+            border: 2px solid var(--accent-color);
+            border-radius: 8px;
+            font-family: inherit;
+            outline: none;
+            transition: 0.3s;
+        }
+
+        .cluster-input-group input:focus {
+            border-color: var(--highlight-pink);
+        }
+
+        button {
+            background: linear-gradient(135deg, #ffb7b2, #ff9aa2);
+            color: white;
+            border: none;
+            padding: 14px 40px;
+            border-radius: 50px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 600;
+            box-shadow: 0 4px 15px rgba(255, 154, 162, 0.4);
+            transition: 0.3s;
+            width: 100%;
+            margin-bottom: 10px;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(255, 154, 162, 0.6);
+        }
+
+        button:disabled {
+            background: #eee !important;
+            cursor: not-allowed;
+            box-shadow: none;
+            transform: none;
+        }
+
+        #magicBtn { display: none; } /* Ẩn nút tạo code lúc đầu */
+
+        /* Vùng hiển thị code */
+        #resultArea {
+            display: none;
+            margin-top: 20px;
+            text-align: left;
+        }
+
+        pre {
+            background: #282c34;
+            color: #abb2bf;
+            padding: 15px;
+            border-radius: 10px;
+            overflow-x: auto;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 13px;
+            line-height: 1.5;
+            border: 2px solid var(--accent-color);
+            max-height: 400px;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+
+        #copyBtn {
+            background: #6fb98f;
+            box-shadow: 0 4px 15px rgba(111, 185, 143, 0.4);
+            margin-top: 10px;
+        }
+
+        .footer-sparkle {
+            margin-top: 30px;
+            font-size: 15px;
+            color: #ff8b94;
+            font-weight: 600;
+            text-shadow: 1px 1px 2px rgba(255, 139, 148, 0.2);
+            letter-spacing: 0.5px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h2>VOSviewer to Ggplot ✨</h2>
+    <p>Tự động tạo Code vẽ biểu đồ R cực xịn!</p>
+    
+    <input type="file" id="fileInput" accept=".xlsx, .xls, .csv">
+    <label for="fileInput" class="upload-area" id="dropZone">
+        <div class="file-label">🌸 Nhấn để chọn file Excel/CSV 🌸</div>
+        <div id="fileNameDisplay">Chưa có file nào được chọn</div>
+    </label>
+
+    <div id="clusterInputsArea">
+        <h4 style="margin-top: 0; color: #ff8b94; text-align: center;">Đặt tên cho các Cluster nhé 👇</h4>
+        <div id="inputsContainer"></div>
+    </div>
+
+    <button onclick="generateRCode()" id="magicBtn">Tạo Full Code R Ngay ✨</button>
+    
+    <div id="resultArea">
+        <pre id="codeOutput"></pre>
+        <button id="copyBtn" onclick="copyCode()">📋 Copy mã R</button>
+    </div>
+    
+    <div class="footer-sparkle">Handcrafted for TUYN 🎀</div>
+</div>
+
+<script>
+    const fileInput = document.getElementById('fileInput');
+    const fileNameDisplay = document.getElementById('fileNameDisplay');
+    const clusterInputsArea = document.getElementById('clusterInputsArea');
+    const inputsContainer = document.getElementById('inputsContainer');
+    const magicBtn = document.getElementById('magicBtn');
+    const resultArea = document.getElementById('resultArea');
+    const codeOutput = document.getElementById('codeOutput');
+
+    let globalData = [];
+    let uniqueClusters = [];
+
+    // Xử lý khi người dùng chọn file
+    fileInput.addEventListener('change', function(e) {
+        if (this.files && this.files.length > 0) {
+            const file = this.files[0];
+            fileNameDisplay.innerHTML = "📁 <span style='color: #6fb98f'>" + file.name + "</span>";
+            
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                const data = new Uint8Array(event.target.result);
+                const workbook = XLSX.read(data, {type: 'array'});
+                
+                const firstSheetName = workbook.SheetNames[0];
+                const worksheet = workbook.Sheets[firstSheetName];
+                
+                globalData = XLSX.utils.sheet_to_json(worksheet);
+                processClusters();
+            };
+            reader.readAsArrayBuffer(file);
+        }
+    });
+
+    function processClusters() {
+        // Lọc các cluster và sắp xếp
+        uniqueClusters = [...new Set(globalData.map(row => row['cluster']))]
+                            .filter(c => c !== undefined && c !== null && c !== "")
+                            .sort((a, b) => a - b);
+        
+        if (uniqueClusters.length === 0) {
+            alert("Không tìm thấy cột 'cluster' trong file của bạn. Hãy kiểm tra lại nhé! 🥺");
+            return;
+        }
+
+        // Tạo giao diện nhập tên cho từng cluster
+        inputsContainer.innerHTML = '';
+        uniqueClusters.forEach(c => {
+            const div = document.createElement('div');
+            div.className = 'cluster-input-group';
+            div.innerHTML = `
+                <label>Cluster ${c}:</label>
+                <input type="text" id="cluster_name_${c}" value="Theme ${c}" placeholder="Nhập tên Theme...">
+            `;
+            inputsContainer.appendChild(div);
+        });
+
+        clusterInputsArea.style.display = 'block';
+        magicBtn.style.display = 'block';
+        resultArea.style.display = 'none';
+    }
+
+    function generateRCode() {
+        let clustersStr = [];
+        let avgYearStr = [];
+        let avgCitStr = [];
+        let occStr = [];
+
+        uniqueClusters.forEach(c => {
+            let cName = document.getElementById(`cluster_name_${c}`).value || `Theme ${c}`;
+            clustersStr.push(`"${cName}"`);
+
+            let cData = globalData.filter(row => row['cluster'] == c);
+            occStr.push(cData.length);
+
+            let sumYear = 0, countYear = 0;
+            let sumCit = 0, countCit = 0;
+
+            cData.forEach(row => {
+                let year = row['score<Pub. year>'];
+                let cit = row['weight<Citations>'] !== undefined ? row['weight<Citations>'] : row['score<Citations>']; 
+
+                if (year !== undefined && !isNaN(year)) { sumYear += Number(year); countYear++; }
+                if (cit !== undefined && !isNaN(cit)) { sumCit += Number(cit); countCit++; }
+            });
+
+            let avgY = countYear > 0 ? (sumYear / countYear).toFixed(2) : "0.00";
+            let avgC = countCit > 0 ? (sumCit / countCit).toFixed(2) : "0.00";
+
+            avgYearStr.push(avgY);
+            avgCitStr.push(avgC);
+        });
+
+        // Template string cho toàn bộ code R của bạn
+        // Chú ý: Ký tự \n trong hàm paste0() của R cần được viết thành \\n trong template js
+        const rCode = 
+`library(ggplot2)
+library(ggrepel)
+df <- data.frame(
+  Cluster = c(${clustersStr.join(", ")}),
+  AvgYear = c(${avgYearStr.join(", ")}), 
+  AvgCitations = c(${avgCitStr.join(", ")}),
+  Occurrences = c(${occStr.join(", ")})
+)
+x_max <- max(df$AvgYear)
+y_max <- max(df$AvgCitations)
+x_min <- min(df$AvgYear)
+y_mean <- mean(df$AvgCitations)
+latest_theme <- df[which.max(df$AvgYear), ]
+ggplot(df, aes(x = AvgYear, y = AvgCitations, size = Occurrences, fill = Cluster)) +
+  geom_point(alpha = 0.8, shape = 21, color = "white") + 
+  scale_size_continuous(range = c(5, 25), name = "Number of Papers") +
+  geom_text_repel(aes(label = paste0(Cluster, "\\n(", round(AvgCitations, 1), ")")), 
+                  size = 3.5, point.padding = 0.5) +
+  annotate("segment", 
+           x = x_max, 
+           y = y_mean, 
+           xend = x_max + 0.5, 
+           yend = y_max + 5, 
+           arrow = arrow(type = "closed", length = unit(0.1, "inches")), 
+           color = "darkred", size = 1) +
+  annotate("text", 
+           x = x_max + 0.5, 
+           y = y_max + 7, 
+           label = "Future trends", 
+           color = "darkred", fontface = "bold", size = 4) +
+  annotate("point", 
+           x = latest_theme$AvgYear, 
+           y = latest_theme$AvgCitations, 
+           size = 20, shape = 1, color = "blue", stroke = 1.2, linetype = "dashed") +
+  annotate("text", 
+           x = latest_theme$AvgYear, 
+           y = latest_theme$AvgCitations - 5, 
+           label = "Emerging Area", color = "blue", size = 3) +
+  labs(
+    title = "Longitudinal Analysis of Research Themes",
+    x = "Average Publication Year (Novelty)",
+    y = "Average Citations per Paper (Impact)"
+  ) +
+  scale_x_continuous(limits = c(x_min - 0.2, x_max + 0.8)) +
+  scale_y_continuous(limits = c(min(df$AvgCitations) - 5, y_max + 10)) +
+  
+  theme_minimal() +
+  theme(
+    plot.title = element_text(face = "bold", size = 16, hjust = 0.5),
+    legend.position = "right",
+    panel.grid.minor = element_blank(),
+    axis.line = element_line(color = "black")
+  )`;
+        codeOutput.textContent = rCode;
+        resultArea.style.display = 'block';
+    }
+
+    function copyCode() {
+        const textToCopy = codeOutput.textContent;
+        navigator.clipboard.writeText(textToCopy).then(() => {
+            const copyBtn = document.getElementById('copyBtn');
+            const originalText = copyBtn.innerHTML;
+            copyBtn.innerHTML = "✅ Đã copy nha!";
+            copyBtn.style.background = "#ff9aa2";
+            
+            setTimeout(() => {
+                copyBtn.innerHTML = originalText;
+                copyBtn.style.background = "#6fb98f";
+            }, 2000);
+        }).catch(err => {
+            alert('Lỗi copy rồi: ', err);
+        });
+    }
+</script>
+
+</body>
+</html>
